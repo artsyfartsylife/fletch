@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Fletch">
+  <meta name="theme-color" content="#f4ecdf">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Fletch is a quiet 3D block puzzle. Tap a block and it slides away along its arrow. Park a floating video in the empty corner.">
+  <title>Fletch</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body data-dock="right">
+  <div id="app">
+    <header id="top">
+      <div id="hud">
+        <div class="hud-row">
+          <button id="btn-levels" class="iconbtn" type="button" aria-label="Levels">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>
+          </button>
+          <div style="min-width:0">
+            <div id="kicker" class="kicker">Level 1</div>
+            <h1 id="level-name">Pair</h1>
+          </div>
+        </div>
+        <div class="hud-row stats-row">
+          <span id="mood" class="pill easy">Easy</span>
+          <button id="btn-easier" class="textbtn" type="button" hidden>Easier</button>
+          <span class="spacer"></span>
+          <span class="stat"><strong id="left-num">2</strong> left</span>
+          <span class="stat"><strong id="bump-num">0</strong> <span id="bump-label">bumps</span></span>
+        </div>
+      </div>
+    </header>
+    <div id="dock" aria-hidden="true"><span>Video</span></div>
+    <div id="stage">
+      <canvas id="view" aria-label="Puzzle"></canvas>
+    </div>
+    <footer id="toolbar">
+      <button id="btn-undo" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 8H4v4M4.5 12A8 8 0 1 0 7 6.5"/></svg><span>Undo</span></button>
+      <button id="btn-hint" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 17h4v1a2 2 0 0 1-4 0v-1z"/></svg><span>Hint</span></button>
+      <button id="btn-restart" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>Retry</span></button>
+      <button id="btn-mute" class="tool" type="button" aria-pressed="false"><svg id="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 10v4h4l5 4V6L8 10H4zm11.5 2a3.5 3.5 0 0 0-1.5-2.9v5.8a3.5 3.5 0 0 0 1.5-2.9z"/></svg><span id="mute-label">Sound</span></button>
+    </footer>
+    <p class="keys">Drag to turn · pinch or scroll to zoom · click a block</p>
+  </div>
+
+  <div id="boot">Fletch</div>
+
+  <div id="intro" class="sheet modal" role="dialog" aria-labelledby="intro-title">
+    <div class="card">
+      <h2 id="intro-title">Play beside a video</h2>
+      <ol class="steps">
+        <li><b>1</b><span>Drag to turn the shape. Pinch to zoom. Tap a block and it leaves along its arrow.</span></li>
+        <li><b>2</b><span>If another block is in the way, it bumps and stays.</span></li>
+        <li><b>3</b><span>The empty corner is free for a floating video. Tricky rounds ease off again — or tap Easier.</span></li>
+      </ol>
+      <button id="btn-play" class="primary" type="button">Play</button>
+    </div>
+  </div>
+
+  <div id="win" class="sheet modal" role="dialog" aria-labelledby="win-title">
+    <div class="card">
+      <div class="kicker" id="win-kicker">Level 1</div>
+      <h2 id="win-title">All clear</h2>
+      <div id="win-stars" class="stars"></div>
+      <p id="win-note"></p>
+      <button id="btn-next" class="primary" type="button">Next</button>
+      <div class="row" style="margin-top:8px">
+        <button id="btn-replay" type="button">Replay</button>
+        <button id="btn-win-levels" type="button">Levels</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="strict" class="sheet modal" role="dialog" aria-labelledby="strict-title">
+    <div class="card">
+      <h2 id="strict-title">Over par</h2>
+      <p id="strict-note">This try is past the bump target.</p>
+      <button id="btn-strict-retry" class="primary" type="button">Retry</button>
+      <button id="btn-strict-keep" type="button" style="width:100%;margin-top:8px">Keep playing</button>
+    </div>
+  </div>
+
+  <div id="levels" class="sheet panel" role="dialog" aria-labelledby="levels-title">
+    <header>
+      <div>
+        <h2 id="levels-title">Fletch</h2>
+        <p class="lede" id="levels-lede">Big blocks. Tap the ones that can leave.</p>
+      </div>
+      <button id="btn-close-levels" class="iconbtn" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="filters" id="filters">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="easy" aria-pressed="false">Easy</button>
+      <button type="button" data-filter="medium" aria-pressed="false">Medium</button>
+      <button type="button" data-filter="hard" aria-pressed="false">Tricky</button>
+    </div>
+    <div id="grid" class="grid" data-scroll></div>
+    <div class="settings">
+      <div class="dock-choices" id="dock-choices">
+        <button type="button" data-dock="left">Video left</button>
+        <button type="button" data-dock="right" aria-pressed="true">Video right</button>
+        <button type="button" data-dock="off">No video spot</button>
+      </div>
+      <button id="btn-strict" class="switch" type="button" role="switch" aria-checked="false">
+        <span>Limit bumps<small style="display:block;color:var(--muted);font-weight:500">Over par ends the try. Off keeps it casual.</small></span>
+        <strong id="strict-value">Off</strong>
+      </button>
+      <button id="btn-how" type="button">How to play</button>
+      <button id="btn-reset" type="button">Reset progress</button>
+      <button id="btn-more" type="button">More levels</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
