@@ -14,7 +14,7 @@ import {
   tryRemove,
 } from "./levels.js";
 
-const VERSION = "fletch-1";
+const VERSION = "fletch-2";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const els = {
@@ -70,14 +70,6 @@ function saveNow(mutator) {
   mutator(save);
   writeSave(save);
   return save;
-}
-
-function applyDock(dock) {
-  document.body.dataset.dock = dock || "right";
-  document.querySelectorAll("#dock-choices button").forEach((btn) => {
-    btn.setAttribute("aria-pressed", btn.dataset.dock === document.body.dataset.dock ? "true" : "false");
-  });
-  requestAnimationFrame(() => view.resize());
 }
 
 function blockKey(b) {
@@ -141,7 +133,11 @@ function paint() {
   els.left.textContent = String(state.remaining.length);
   els.bumps.textContent = String(state.bumps);
   const par = level.par;
-  els.bumpLabel.textContent = par == null ? "bumps" : "bumps · par " + par;
+  if (level.mood === "hard" && par != null) {
+    els.bumpLabel.textContent = "/ " + par + " mistakes";
+  } else {
+    els.bumpLabel.textContent = par == null ? "bumps" : "bumps · par " + par;
+  }
   els.bumps.classList.toggle("over", par != null && state.bumps > par);
   els.undo.disabled = state.undo.length === 0 || state.won;
   els.hint.disabled = state.won || freeBlocks(state.remaining).length === 0;
@@ -152,10 +148,25 @@ function paint() {
   els.strictValue.textContent = save.strict ? "On" : "Off";
 }
 
+function freeKeySet() {
+  return new Set(freeBlocks(state.remaining).map(blockKey));
+}
+
+function showMiss(x, y) {
+  const pip = document.getElementById("miss");
+  if (!pip) return;
+  pip.style.left = x + "px";
+  pip.style.top = y + "px";
+  pip.classList.remove("show");
+  void pip.offsetWidth;
+  pip.classList.add("show");
+}
+
 function onTap(x, y) {
   if (state.won || sheetOpen(els.intro) || sheetOpen(els.levels) || sheetOpen(els.win)) return;
   audio.unlock();
-  const key = view.pick(x, y);
+  view.clearHover();
+  const key = view.pick(x, y, freeKeySet(), true);
   if (!key) return;
   const result = tryRemove(state.remaining, key);
   if (!result.ok) {
@@ -164,11 +175,14 @@ function onTap(x, y) {
       audio.bump();
       vibrate(12);
       view.bump(result.block);
+      showMiss(x, y);
       paint();
       persist();
       const save = loadSave();
       const par = state.level.par;
-      if (save.strict && par != null && state.bumps > par && !state.strictWaived) openStrict();
+      const hardBudget = state.level.mood === "hard";
+      const punish = state.level.mood !== "easy" && (hardBudget || save.strict);
+      if (punish && par != null && state.bumps > par && !state.strictWaived) openStrict();
     }
     return;
   }
@@ -334,7 +348,6 @@ function confetti() {
 function boot() {
   const save = loadSave();
   audio.setMuted(save.muted);
-  applyDock(save.dock);
   let resume = null;
   if (save.resume && save.resume.level) resume = save.resume;
   const start = resume?.level || save.current || 1;
@@ -362,7 +375,7 @@ const api = {
       left: state.remaining.length,
       bumps: state.bumps,
       won: state.won,
-      dock: document.body.dataset.dock,
+      blockPx: view.blockPx(),
       blocks: state.remaining.map((b) => {
         const key = blockKey(b);
         const pos = view.project(key);
@@ -379,12 +392,6 @@ const api = {
     view.settle();
   },
   view: () => view.snapshot(),
-  setDock(mode) {
-    applyDock(mode);
-    saveNow((save) => {
-      save.dock = mode;
-    });
-  },
 };
 
 document.getElementById("btn-play").addEventListener("click", () => {
@@ -465,16 +472,6 @@ document.getElementById("filters").addEventListener("click", (e) => {
   renderLevels();
 });
 
-document.getElementById("dock-choices").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-dock]");
-  if (!btn) return;
-  audio.tap();
-  applyDock(btn.dataset.dock);
-  saveNow((save) => {
-    save.dock = btn.dataset.dock;
-  });
-});
-
 els.strictBtn.addEventListener("click", () => {
   const save = saveNow((data) => {
     data.strict = !data.strict;
@@ -500,7 +497,6 @@ els.reset.addEventListener("click", () => {
     return;
   }
   const muted = loadSave().muted;
-  const dock = loadSave().dock;
   writeSave({
     unlocked: 1,
     current: 1,
@@ -508,7 +504,6 @@ els.reset.addEventListener("click", () => {
     muted,
     strict: false,
     introSeen: true,
-    dock,
     resume: null,
   });
   resetArmed = false;
@@ -523,20 +518,31 @@ document.getElementById("btn-more").addEventListener("click", () => {
 });
 
 attachPointers(els.view, {
-  onDown() {
+  onDown(x, y) {
     audio.unlock();
     view.touch();
     els.view.classList.add("dragging");
+    if (!sheetOpen(els.intro) && !sheetOpen(els.levels)) view.hover(x, y, freeKeySet());
+  },
+  onHover(x, y) {
+    if (!sheetOpen(els.intro) && !sheetOpen(els.levels)) view.hover(x, y, freeKeySet());
   },
   onDrag(dx, dy) {
+    view.clearHover();
     view.orbit(dx, dy);
   },
   onFling(vx, vy) {
     view.fling(vx, vy);
+    view.clearHover();
     els.view.classList.remove("dragging");
   },
   onPinch(scale) {
+    view.clearHover();
     view.zoomBy(1 / scale);
+  },
+  onPan(dx, dy) {
+    view.clearHover();
+    view.pan(dx, dy);
   },
   onTap(x, y) {
     els.view.classList.remove("dragging");

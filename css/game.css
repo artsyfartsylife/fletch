@@ -59,11 +59,11 @@ button:active:not(:disabled) { transform: scale(0.97); }
   inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "top dock"
-    "stage stage"
-    "tools tools";
+    "top"
+    "stage"
+    "tools";
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
 }
@@ -163,42 +163,25 @@ h1 {
 
 .par { font-size: 12px; color: var(--muted); }
 
-#dock {
-  grid-area: dock;
-  width: min(58vw, 228px);
-  aspect-ratio: 16 / 9;
-  margin: calc(8px + var(--safe-top)) 10px 4px 0;
-  align-self: end;
-  border-radius: 18px;
-  border: 1.5px dashed rgba(36, 31, 27, 0.28);
-  background: rgba(255, 250, 244, 0.28);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 8px 7px;
-  color: rgba(36, 31, 27, 0.48);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+#miss {
+  position: fixed;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 2px solid #d64545;
+  background: rgba(214, 69, 69, 0.22);
   pointer-events: none;
+  opacity: 0;
 }
 
-body[data-dock="left"] #app {
-  grid-template-areas:
-    "dock top"
-    "stage stage"
-    "tools tools";
+#miss.show { animation: miss 0.42s ease-out; }
+
+@keyframes miss {
+  0% { opacity: 1; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.45); }
 }
-body[data-dock="left"] #dock { margin: calc(8px + var(--safe-top)) 0 4px 10px; }
-body[data-dock="off"] #app {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "top"
-    "stage"
-    "tools";
-}
-body[data-dock="off"] #dock { display: none; }
 
 #stage {
   grid-area: stage;
@@ -413,10 +396,6 @@ body[data-dock="off"] #dock { display: none; }
   width: 100%;
 }
 
-.dock-choices { display: flex; gap: 6px; }
-.dock-choices button { flex: 1; min-height: 44px; }
-.dock-choices button[aria-pressed="true"] { background: var(--ink); color: #fffaf4; border-color: transparent; }
-
 .keys {
   display: none;
   position: absolute;
@@ -444,36 +423,6 @@ body[data-dock="off"] #dock { display: none; }
 }
 
 @media (orientation: landscape) {
-  #app {
-    grid-template-columns: minmax(0, 1fr) min(34vw, 230px);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "top dock"
-      "stage dock"
-      "tools dock";
-  }
-  #dock {
-    width: auto;
-    height: auto;
-    align-self: stretch;
-    aspect-ratio: auto;
-    margin: calc(8px + var(--safe-top)) 10px calc(8px + var(--safe-bottom)) 0;
-  }
-  body[data-dock="left"] #app {
-    grid-template-columns: min(34vw, 230px) minmax(0, 1fr);
-    grid-template-areas:
-      "dock top"
-      "dock stage"
-      "dock tools";
-  }
-  body[data-dock="left"] #dock { margin: calc(8px + var(--safe-top)) 0 calc(8px + var(--safe-bottom)) 10px; }
-  body[data-dock="off"] #app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "top"
-      "stage"
-      "tools";
-  }
   #hud {
     flex-direction: row;
     align-items: center;
@@ -489,7 +438,6 @@ body[data-dock="off"] #dock { display: none; }
   h1 { font-size: 20px; }
   .tool span { display: none; }
   .tool { min-width: 52px; min-height: 48px; }
-  #dock { font-size: 0; }
 }
 
 @media (hover: hover) and (pointer: fine) {

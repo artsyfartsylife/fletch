@@ -1,5 +1,5 @@
 /* Fletch service worker. Bump VERSION in main.js and here together. */
-const VERSION = "fletch-1";
+const VERSION = "fletch-2";
 const CACHE = "fletch-" + VERSION;
 
 const ASSETS = [

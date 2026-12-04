@@ -1,7 +1,7 @@
 {
   "name": "Fletch",
   "short_name": "Fletch",
-  "description": "A quiet 3D block puzzle. Tap a block and it slides away along its arrow. Leave the corner free for a floating video.",
+  "description": "A 3D block puzzle. Tap a block and it slides away along its arrow.",
   "start_url": "./",
   "scope": "./",
   "id": "./",

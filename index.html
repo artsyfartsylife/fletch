@@ -9,14 +9,14 @@
   <meta name="apple-mobile-web-app-title" content="Fletch">
   <meta name="theme-color" content="#f4ecdf">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="Fletch is a quiet 3D block puzzle. Tap a block and it slides away along its arrow. Park a floating video in the empty corner.">
+  <meta name="description" content="Fletch is a 3D block puzzle. Tap a block and it slides away along its arrow.">
   <title>Fletch</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
   <link rel="stylesheet" href="css/game.css">
 </head>
-<body data-dock="right">
+<body>
   <div id="app">
     <header id="top">
       <div id="hud">
@@ -38,7 +38,6 @@
         </div>
       </div>
     </header>
-    <div id="dock" aria-hidden="true"><span>Video</span></div>
     <div id="stage">
       <canvas id="view" aria-label="Puzzle"></canvas>
     </div>
@@ -48,18 +47,19 @@
       <button id="btn-restart" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>Retry</span></button>
       <button id="btn-mute" class="tool" type="button" aria-pressed="false"><svg id="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 10v4h4l5 4V6L8 10H4zm11.5 2a3.5 3.5 0 0 0-1.5-2.9v5.8a3.5 3.5 0 0 0 1.5-2.9z"/></svg><span id="mute-label">Sound</span></button>
     </footer>
-    <p class="keys">Drag to turn · pinch or scroll to zoom · click a block</p>
+    <p class="keys">Drag to turn · two fingers to move and zoom · tap a block</p>
+    <div id="miss" aria-hidden="true"></div>
   </div>
 
   <div id="boot">Fletch</div>
 
   <div id="intro" class="sheet modal" role="dialog" aria-labelledby="intro-title">
     <div class="card">
-      <h2 id="intro-title">Play beside a video</h2>
+      <h2 id="intro-title">Slide every block free</h2>
       <ol class="steps">
-        <li><b>1</b><span>Drag to turn the shape. Pinch to zoom. Tap a block and it leaves along its arrow.</span></li>
-        <li><b>2</b><span>If another block is in the way, it bumps and stays.</span></li>
-        <li><b>3</b><span>The empty corner is free for a floating video. Tricky rounds ease off again — or tap Easier.</span></li>
+        <li><b>1</b><span>Drag to turn. Pinch to zoom. Two fingers slide the shape when it is bigger than the screen.</span></li>
+        <li><b>2</b><span>Tap a block and it leaves along its arrow. If the way is blocked, it bumps and stays.</span></li>
+        <li><b>3</b><span>Easy still makes you think. Tricky rounds keep a mistake budget. Easier jumps back.</span></li>
       </ol>
       <button id="btn-play" class="primary" type="button">Play</button>
     </div>
@@ -106,11 +106,6 @@
     </div>
     <div id="grid" class="grid" data-scroll></div>
     <div class="settings">
-      <div class="dock-choices" id="dock-choices">
-        <button type="button" data-dock="left">Video left</button>
-        <button type="button" data-dock="right" aria-pressed="true">Video right</button>
-        <button type="button" data-dock="off">No video spot</button>
-      </div>
       <button id="btn-strict" class="switch" type="button" role="switch" aria-checked="false">
         <span>Limit bumps<small style="display:block;color:var(--muted);font-weight:500">Over par ends the try. Off keeps it casual.</small></span>
         <strong id="strict-value">Off</strong>

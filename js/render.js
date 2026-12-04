@@ -39,6 +39,21 @@ export function createView(canvas, { reduced = false } = {}) {
   hint.renderOrder = 2;
   group.add(hint);
 
+  const hover = new THREE.Mesh(
+    new THREE.BoxGeometry(SIZE, SIZE, SIZE),
+    new THREE.MeshBasicMaterial({
+      color: 0xfffaf2,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  hover.visible = false;
+  hover.scale.setScalar(1.08);
+  hover.renderOrder = 3;
+  group.add(hover);
+
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const dummy = new THREE.Object3D();
@@ -75,6 +90,12 @@ export function createView(canvas, { reduced = false } = {}) {
     frameMs: [],
     drawCalls: 0,
     travel: 6,
+    focus: new THREE.Vector3(),
+    goalFocus: new THREE.Vector3(),
+    goalDist: 8,
+    userPanned: false,
+    pinchHold: 0,
+    fits: true,
   };
 
   function resize() {
@@ -85,39 +106,100 @@ export function createView(canvas, { reduced = false } = {}) {
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    if (view.homes.size) {
-      const ratio = view.baseDist ? view.dist / view.baseDist : 1;
-      fit();
-      view.dist = clamp(view.baseDist * ratio, view.minDist, view.maxDist);
-    }
+    if (view.homes.size) frameNow(false);
+    if (view.dist > view.maxDist) view.dist = view.maxDist;
     wake();
   }
 
-  function fit() {
-    let maxR = 0.8;
-    for (const home of view.homes.values()) maxR = Math.max(maxR, home.length() + 0.7);
-    view.radius = maxR;
-    view.travel = Math.max(4.2, maxR * 1.35 + 1.6);
+  function pixelsPerBlock(dist) {
+    const h = canvas.clientHeight || 1;
+    const vFov = (camera.fov * Math.PI) / 180;
+    const worldHeight = 2 * Math.max(0.1, dist) * Math.tan(vFov / 2);
+    return (SIZE * h) / worldHeight;
+  }
+
+  function distForPixels(px) {
+    const h = canvas.clientHeight || 1;
+    const vFov = (camera.fov * Math.PI) / 180;
+    return (SIZE * h) / (px * 2 * Math.tan(vFov / 2));
+  }
+
+  function distForRadius(radius) {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
     const vFov = (camera.fov * Math.PI) / 180;
-    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (w / h));
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * (w / Math.max(1, h)));
     const limit = Math.min(vFov, hFov);
-    const margin = h < 460 ? 1.2 : 1.04;
-    view.baseDist = (maxR / Math.sin(limit / 2)) * margin;
-    view.dist = view.baseDist;
-    view.minDist = view.baseDist * 0.7;
-    view.maxDist = view.baseDist * 1.65;
+    const margin = h < 460 ? 1.16 : 1.06;
+    return (Math.max(0.8, radius) / Math.sin(limit / 2)) * margin;
+  }
+
+  function presentEntries() {
+    const pts = [];
+    for (const layer of Object.values(view.layers)) {
+      for (let i = 0; i < layer.mesh.count; i++) {
+        const home = view.homes.get(layer.keys[i]);
+        if (home) pts.push(home);
+      }
+    }
+    return pts;
+  }
+
+  function frameNow(snap) {
+    const pts = presentEntries();
+    const source = pts.length ? pts : [...view.homes.values()];
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const p of source) {
+      cx += p.x;
+      cy += p.y;
+      cz += p.z;
+    }
+    const n = source.length || 1;
+    cx /= n;
+    cy /= n;
+    cz /= n;
+    let maxR = 0.9;
+    for (const p of source) maxR = Math.max(maxR, Math.hypot(p.x - cx, p.y - cy, p.z - cz) + 0.72);
+    view.radius = maxR;
+    const fitDist = distForRadius(maxR);
+    view.maxDist = distForPixels(44);
+    view.minDist = Math.min(view.maxDist * 0.42, distForPixels(140));
+    if (view.minDist > view.maxDist) view.minDist = view.maxDist * 0.5;
+    view.goalFocus.set(cx, cy, cz);
+    view.goalDist = clamp(Math.min(fitDist, view.maxDist), view.minDist, view.maxDist);
+    view.fits = fitDist <= view.maxDist + 0.15;
+    if (view.fits) view.userPanned = false;
+    if (snap) {
+      view.focus.copy(view.goalFocus);
+      view.dist = view.goalDist;
+      view.baseDist = view.goalDist;
+    }
+  }
+
+  function clampFocus() {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const home of view.homes.values()) {
+      minX = Math.min(minX, home.x); maxX = Math.max(maxX, home.x);
+      minY = Math.min(minY, home.y); maxY = Math.max(maxY, home.y);
+      minZ = Math.min(minZ, home.z); maxZ = Math.max(maxZ, home.z);
+    }
+    if (!Number.isFinite(minX)) return;
+    view.focus.x = clamp(view.focus.x, minX - 0.4, maxX + 0.4);
+    view.focus.y = clamp(view.focus.y, minY - 0.4, maxY + 0.4);
+    view.focus.z = clamp(view.focus.z, minZ - 0.4, maxZ + 0.4);
   }
 
   function placeCamera() {
-    const { theta, phi, dist } = view;
+    const { theta, phi, dist, focus } = view;
     camera.position.set(
-      dist * Math.sin(phi) * Math.sin(theta),
-      dist * Math.cos(phi),
-      dist * Math.sin(phi) * Math.cos(theta),
+      focus.x + dist * Math.sin(phi) * Math.sin(theta),
+      focus.y + dist * Math.cos(phi),
+      focus.z + dist * Math.sin(phi) * Math.cos(theta),
     );
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(focus);
     if (view.shake > 0.001) {
       const t = performance.now() * 0.05;
       camera.position.x += Math.sin(t) * view.shake * 0.06;
@@ -187,6 +269,7 @@ export function createView(canvas, { reduced = false } = {}) {
     view.flights = 0;
     view.locked.clear();
     hint.visible = false;
+    hover.visible = false;
     view.hintKey = null;
   }
 
@@ -211,6 +294,17 @@ export function createView(canvas, { reduced = false } = {}) {
     if (view.shake > 0.001) {
       view.shake *= Math.pow(0.02, dt);
       alive = true;
+    }
+    if (performance.now() > view.pinchHold && view.goalDist + 0.04 < view.dist) {
+      view.dist += (view.goalDist - view.dist) * Math.min(1, dt * 2.4);
+      alive = true;
+    }
+    if (!view.userPanned) {
+      const gap = view.focus.distanceTo(view.goalFocus);
+      if (gap > 0.01) {
+        view.focus.lerp(view.goalFocus, Math.min(1, dt * 2.4));
+        alive = true;
+      }
     }
 
     const next = [];
@@ -292,6 +386,25 @@ export function createView(canvas, { reduced = false } = {}) {
     requestAnimationFrame(frame);
   }
 
+  function collectHits(clientX, clientY, originX, originY, found) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const meshes = Object.values(view.layers).map((layer) => layer.mesh);
+    const hits = raycaster.intersectObjects(meshes, false);
+    for (const hit of hits.slice(0, 2)) {
+      const key = hit.object.userData.layer?.keys[hit.instanceId];
+      if (!key || view.locked.has(key)) continue;
+      const sp = hit.point.clone().project(camera);
+      const sx = (sp.x * 0.5 + 0.5) * rect.width + rect.left;
+      const sy = (-sp.y * 0.5 + 0.5) * rect.height + rect.top;
+      const screenDist = Math.hypot(sx - originX, sy - originY);
+      const prev = found.get(key);
+      if (!prev || hit.distance < prev.distance) found.set(key, { key, distance: hit.distance, screenDist });
+    }
+  }
+
   const api = {
     resize,
     wake,
@@ -325,7 +438,24 @@ export function createView(canvas, { reduced = false } = {}) {
       wake();
     },
     zoomBy(factor) {
+      frameNow(false);
       view.dist = clamp(view.dist * factor, view.minDist, view.maxDist);
+      view.pinchHold = performance.now() + 900;
+      wake();
+    },
+    pan(dx, dy) {
+      placeCamera();
+      camera.updateMatrixWorld(true);
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const h = canvas.clientHeight || 1;
+      const vFov = (camera.fov * Math.PI) / 180;
+      const scale = (2 * view.dist * Math.tan(vFov / 2)) / h;
+      view.focus.addScaledVector(right, -dx * scale);
+      view.focus.addScaledVector(up, dy * scale);
+      clampFocus();
+      view.userPanned = true;
+      view.pinchHold = performance.now() + 700;
       wake();
     },
     nudge(dTheta, dPhi) {
@@ -379,7 +509,12 @@ export function createView(canvas, { reduced = false } = {}) {
       for (const b of blocks) {
         if (!hidden.has(cellKey(b.x, b.y, b.z))) addInstance(b, 0);
       }
-      fit();
+      let fullR = 0.9;
+      for (const home of view.homes.values()) fullR = Math.max(fullR, home.length() + 0.7);
+      view.travel = Math.max(6, fullR * 1.25 + 2);
+      view.userPanned = false;
+      view.pinchHold = 0;
+      frameNow(true);
       view.targetTheta = viewHint?.theta ?? 0.55;
       view.targetPhi = viewHint?.phi ?? 0.98;
       if (view.reduced) {
@@ -395,21 +530,41 @@ export function createView(canvas, { reduced = false } = {}) {
       view.velT = 0;
       view.velP = 0;
       hint.visible = false;
+      hover.visible = false;
       wake();
     },
-    pick(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const meshes = Object.values(view.layers).map((layer) => layer.mesh);
-      const hits = raycaster.intersectObjects(meshes, false);
-      for (const hit of hits) {
-        const layer = hit.object.userData.layer;
-        const key = layer?.keys[hit.instanceId];
-        if (key && !view.locked.has(key)) return key;
+    pick(clientX, clientY, freeSet, forgiving = true) {
+      const found = new Map();
+      const offsets = forgiving
+        ? [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16], [12, 12], [-12, 12], [12, -12], [-12, -12]]
+        : [[0, 0]];
+      for (const [ox, oy] of offsets) collectHits(clientX + ox, clientY + oy, clientX, clientY, found);
+      const cands = [...found.values()].filter((c) => c.screenDist < 40);
+      if (!cands.length) return null;
+      cands.sort((a, b) => a.distance - b.distance || a.screenDist - b.screenDist);
+      const front = cands[0];
+      if (forgiving && freeSet && !freeSet.has(front.key)) {
+        const free = cands.filter((c) => freeSet.has(c.key));
+        free.sort((a, b) => a.screenDist - b.screenDist);
+        if (free.length && front.screenDist > 10 && free[0].screenDist < 30) return free[0].key;
       }
-      return null;
+      return front.key;
+    },
+    hover(clientX, clientY, freeSet) {
+      const key = api.pick(clientX, clientY, freeSet, false);
+      if (!key) {
+        hover.visible = false;
+        return null;
+      }
+      const home = view.homes.get(key);
+      if (!home) return null;
+      hover.position.copy(home);
+      hover.visible = true;
+      wake();
+      return key;
+    },
+    clearHover() {
+      hover.visible = false;
     },
     project(key) {
       const home = view.homes.get(key);
@@ -429,6 +584,8 @@ export function createView(canvas, { reduced = false } = {}) {
       const home = view.homes.get(key);
       if (!home) return;
       removeInstance(key);
+      frameNow(false);
+      if (hover.visible && hover.position.distanceTo(home) < 0.01) hover.visible = false;
       if (view.hintKey === key) {
         hint.visible = false;
         view.hintKey = null;
@@ -486,6 +643,7 @@ export function createView(canvas, { reduced = false } = {}) {
       }
       view.locked.add(key);
       addInstance(block, from);
+      frameNow(false);
       view.anims.push({
         kind: "return",
         key,
@@ -521,8 +679,12 @@ export function createView(canvas, { reduced = false } = {}) {
         dist: view.dist,
         flights: view.flights,
         draws: view.drawCalls,
+        blockPx: pixelsPerBlock(view.dist),
         fps: avg ? 1000 / avg : 0,
       };
+    },
+    blockPx() {
+      return pixelsPerBlock(view.dist);
     },
   };
 

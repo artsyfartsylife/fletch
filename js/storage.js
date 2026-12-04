@@ -8,7 +8,6 @@ function blank() {
     muted: false,
     strict: false,
     introSeen: false,
-    dock: "right",
     resume: null,
   };
 }
@@ -26,7 +25,6 @@ export function loadSave() {
     save.muted = !!data.muted;
     save.strict = !!data.strict;
     save.introSeen = !!data.introSeen;
-    if (data.dock === "left" || data.dock === "off" || data.dock === "right") save.dock = data.dock;
     if (data.resume && typeof data.resume === "object") save.resume = data.resume;
   } catch {
     return blank();

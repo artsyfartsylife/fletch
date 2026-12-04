@@ -5,11 +5,17 @@ export function attachPointers(el, handlers) {
   let moved = false;
   let pinched = false;
   let lastSpan = 0;
+  let lastMid = null;
 
   function span() {
     const pts = [...ptrs.values()];
     if (pts.length < 2) return 0;
     return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+
+  function midpoint() {
+    const pts = [...ptrs.values()];
+    return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
   }
 
   el.addEventListener("pointerdown", (e) => {
@@ -27,14 +33,16 @@ export function attachPointers(el, handlers) {
       vx: 0,
       vy: 0,
     });
-    handlers.onDown?.();
+    handlers.onDown?.(e.clientX, e.clientY);
     if (ptrs.size >= 2) {
       mode = "pinch";
       pinched = true;
       lastSpan = span();
+      lastMid = midpoint();
     } else {
       mode = "down";
       moved = false;
+      lastMid = null;
     }
     e.preventDefault();
   });
@@ -56,13 +64,20 @@ export function attachPointers(el, handlers) {
 
     if (ptrs.size >= 2) {
       const next = span();
-      if (lastSpan > 8 && next > 8) handlers.onPinch?.(next / lastSpan);
+      const mid = midpoint();
+      if (lastMid && lastSpan > 8 && next > 8) {
+        handlers.onPan?.(mid.x - lastMid.x, mid.y - lastMid.y);
+        handlers.onPinch?.(next / lastSpan);
+      }
       lastSpan = next;
+      lastMid = mid;
       mode = "pinch";
       pinched = true;
       e.preventDefault();
       return;
     }
+
+    if (mode !== "drag") handlers.onHover?.(e.clientX, e.clientY);
 
     if (Math.hypot(p.x - p.sx, p.y - p.sy) > 12) {
       mode = "drag";
