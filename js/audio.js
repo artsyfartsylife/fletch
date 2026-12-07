@@ -1,17 +1,45 @@
+import { createMusic } from "./music.js";
+
 export function createAudio() {
   let ctx = null;
   let master = null;
   let noise = null;
   let muted = false;
+  let musicOn = true;
+  let music = null;
 
   function ensure() {
     if (ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
+    // "playback" lets the game play out loud on the iPhone speaker even
+    // with the silent switch on, and keeps going when AirPods disconnect.
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    } catch {
+      /* older Safari */
+    }
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.85;
     master.connect(ctx.destination);
+    try {
+      music = createMusic(ctx, ctx.destination);
+    } catch {
+      music = null;
+    }
+    // When iOS pauses the audio (AirPods unplugged, a call, Siri), try to pick
+    // it back up. If iOS wants a touch first, the next tap does it.
+    ctx.onstatechange = () => {
+      if (ctx.state !== "running" && document.visibilityState === "visible") wake();
+    };
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener("devicechange", () => setTimeout(wake, 300));
+      }
+    } catch {
+      /* ignore */
+    }
     const len = Math.floor(ctx.sampleRate * 0.2);
     noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -56,10 +84,48 @@ export function createAudio() {
     src.stop(t + dur);
   }
 
+  function wake() {
+    if (!ctx || document.visibilityState !== "visible") return;
+    if (ctx.state !== "running") {
+      try {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      } catch {
+        /* wait for the next tap */
+      }
+    }
+    if (music && musicOn && !music.playing) music.start();
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.visibilityState === "hidden") {
+      if (music) music.stop();
+      try {
+        const p = ctx.suspend();
+        if (p && p.catch) p.catch(() => {});
+      } catch {
+        /* ignore */
+      }
+    } else {
+      wake();
+    }
+  });
+  window.addEventListener("pageshow", () => wake());
+
   return {
     unlock() {
       if (!ensure()) return;
-      if (ctx.state === "suspended") ctx.resume();
+      wake();
+    },
+    setMusic(value) {
+      musicOn = !!value;
+      if (!music) return;
+      if (musicOn) wake();
+      else music.stop();
+    },
+    get musicOn() {
+      return musicOn;
     },
     setMuted(value) {
       muted = !!value;

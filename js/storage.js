@@ -6,6 +6,7 @@ function blank() {
     current: 1,
     cleared: {},
     muted: false,
+    music: true,
     strict: false,
     introSeen: false,
     resume: null,
@@ -23,6 +24,7 @@ export function loadSave() {
     if (Number.isFinite(data.unlocked)) save.unlocked = Math.max(1, data.unlocked | 0);
     if (data.cleared && typeof data.cleared === "object") save.cleared = data.cleared;
     save.muted = !!data.muted;
+    save.music = data.music !== false;
     save.strict = !!data.strict;
     save.introSeen = !!data.introSeen;
     if (data.resume && typeof data.resume === "object") save.resume = data.resume;

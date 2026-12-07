@@ -14,7 +14,7 @@ import {
   tryRemove,
 } from "./levels.js";
 
-const VERSION = "fletch-2";
+const VERSION = "fletch-3";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const els = {
@@ -30,6 +30,8 @@ const els = {
   hint: document.getElementById("btn-hint"),
   mute: document.getElementById("btn-mute"),
   muteLabel: document.getElementById("mute-label"),
+  music: document.getElementById("btn-music"),
+  musicLabel: document.getElementById("music-label"),
   intro: document.getElementById("intro"),
   win: document.getElementById("win"),
   winKicker: document.getElementById("win-kicker"),
@@ -144,6 +146,8 @@ function paint() {
   const save = loadSave();
   els.mute.setAttribute("aria-pressed", save.muted ? "true" : "false");
   els.muteLabel.textContent = save.muted ? "Muted" : "Sound";
+  els.music.setAttribute("aria-pressed", save.music ? "true" : "false");
+  els.musicLabel.textContent = save.music ? "Music" : "No music";
   els.strictBtn.setAttribute("aria-checked", save.strict ? "true" : "false");
   els.strictValue.textContent = save.strict ? "On" : "Off";
 }
@@ -348,6 +352,7 @@ function confetti() {
 function boot() {
   const save = loadSave();
   audio.setMuted(save.muted);
+  audio.setMusic(save.music);
   let resume = null;
   if (save.resume && save.resume.level) resume = save.resume;
   const start = resume?.level || save.current || 1;
@@ -439,6 +444,16 @@ els.mute.addEventListener("click", () => {
   paint();
 });
 
+els.music.addEventListener("click", () => {
+  const save = saveNow((data) => {
+    data.music = !data.music;
+  });
+  audio.setMusic(save.music);
+  audio.unlock();
+  audio.tap();
+  paint();
+});
+
 els.next.addEventListener("click", () => {
   audio.tap();
   closeSheet(els.win);
@@ -496,12 +511,13 @@ els.reset.addEventListener("click", () => {
     }, 2500);
     return;
   }
-  const muted = loadSave().muted;
+  const { muted, music } = loadSave();
   writeSave({
     unlocked: 1,
     current: 1,
     cleared: {},
     muted,
+    music,
     strict: false,
     introSeen: true,
     resume: null,

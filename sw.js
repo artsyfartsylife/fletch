@@ -1,5 +1,5 @@
 /* Fletch service worker. Bump VERSION in main.js and here together. */
-const VERSION = "fletch-2";
+const VERSION = "fletch-3";
 const CACHE = "fletch-" + VERSION;
 
 const ASSETS = [
@@ -12,6 +12,7 @@ const ASSETS = [
   "./js/render.js",
   "./js/input.js",
   "./js/audio.js",
+  "./js/music.js",
   "./js/storage.js",
   "./vendor/three.module.min.js",
   "./icons/icon-192.png",
@@ -19,6 +20,7 @@ const ASSETS = [
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
   "./icons/favicon-32.png",
+  ...[39, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78].map((m) => "./sounds/p" + m + ".mp3"),
 ];
 
 self.addEventListener("install", (event) => {
